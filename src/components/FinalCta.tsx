@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, MessageCircle, Send } from 'lucide-react';
+import { ArrowRight, MessageCircle, Send, Instagram } from 'lucide-react';
 import { Language, SchoolConfig } from '../types';
 import { translations } from '../i18n/translations';
 
@@ -11,6 +11,15 @@ interface FinalCtaProps {
 
 export const FinalCta: React.FC<FinalCtaProps> = ({ config, lang, onOpenForm }) => {
   const t = translations[lang].finalCta;
+
+  const greetingText =
+    lang === 'ka'
+      ? 'გამარჯობა! მინდა ინგლისურის გაკვეთილების დაწყება Fluen-ში 😊'
+      : lang === 'en'
+      ? 'Hi Fluen! I would like to start learning English 😊'
+      : 'Здравствуйте! Хочу начать занятия английским в Fluen 😊';
+
+  const encodedGreeting = encodeURIComponent(greetingText);
 
   return (
     <section className="py-16 sm:py-24 bg-white border-b border-slate-200/60">
@@ -35,11 +44,10 @@ export const FinalCta: React.FC<FinalCtaProps> = ({ config, lang, onOpenForm }) 
               </button>
             </div>
 
-            {/* Quick messenger contact option */}
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs sm:text-sm text-slate-400">
               <span>{t.haveQuestions}</span>
               <a
-                href={config.telegramUrl}
+                href={`${config.telegramUrl}?text=${encodedGreeting}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-sky-400 hover:text-sky-300 font-medium transition-colors"
@@ -47,16 +55,36 @@ export const FinalCta: React.FC<FinalCtaProps> = ({ config, lang, onOpenForm }) 
                 <Send className="w-3.5 h-3.5" />
                 <span>Telegram ({config.telegramUsername})</span>
               </a>
-              <span className="text-slate-600">·</span>
-              <a
-                href={config.whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>WhatsApp</span>
-              </a>
+
+              {config.messengerUrl && (
+                <>
+                  <span className="text-slate-600">·</span>
+                  <a
+                    href={`${config.messengerUrl}?text=${encodedGreeting}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-blue-400 hover:text-blue-300 font-medium transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>Messenger</span>
+                  </a>
+                </>
+              )}
+
+              {config.instagramUrl && (
+                <>
+                  <span className="text-slate-600">·</span>
+                  <a
+                    href={config.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-pink-400 hover:text-pink-300 font-medium transition-colors"
+                  >
+                    <Instagram className="w-3.5 h-3.5" />
+                    <span>Instagram ({config.instagramUsername})</span>
+                  </a>
+                </>
+              )}
             </div>
           </div>
         </div>
