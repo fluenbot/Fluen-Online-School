@@ -1,5 +1,5 @@
 import React from 'react';
-import { Send, MessageCircle, Mail, Settings } from 'lucide-react';
+import { Send, MessageCircle, Mail, Settings, Instagram } from 'lucide-react';
 import { Language, SchoolConfig } from '../types';
 import { translations } from '../i18n/translations';
 import logoImg from '../../logo.png';
@@ -131,17 +131,33 @@ export const Footer: React.FC<FooterProps> = ({
                 </a>
               </div>
 
-              <div>
-                <a
-                  href={config.whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 hover:text-emerald-400 transition-colors"
-                >
-                  <MessageCircle className="w-4 h-4 text-emerald-400" />
-                  <span>WhatsApp: {config.whatsappNumber}</span>
-                </a>
-              </div>
+              {config.messengerUrl && (
+                <div>
+                  <a
+                    href={config.messengerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 hover:text-blue-400 transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 text-blue-400" />
+                    <span>Facebook Messenger</span>
+                  </a>
+                </div>
+              )}
+
+              {config.instagramUrl && (
+                <div>
+                  <a
+                    href={config.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 hover:text-pink-400 transition-colors"
+                  >
+                    <Instagram className="w-4 h-4 text-pink-400" />
+                    <span>Instagram: {config.instagramUsername}</span>
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         </div>
