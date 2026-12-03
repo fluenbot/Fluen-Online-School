@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Check, ArrowRight, ArrowLeft, Send, MessageCircle, Phone, Sparkles } from 'lucide-react';
+import { X, Check, ArrowRight, ArrowLeft, Send, MessageCircle, Instagram, Copy } from 'lucide-react';
 import {
   Language,
   SchoolConfig,
@@ -8,7 +8,6 @@ import {
   EnglishLevel,
   Goal,
   ContactChannel,
-  LeadSubmission,
 } from '../types';
 import { translations } from '../i18n/translations';
 import { saveNewLead } from '../utils/leadsStorage';
@@ -42,22 +41,27 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
   const [level, setLevel] = useState<EnglishLevel>(initialLevel);
   const [goal, setGoal] = useState<Goal>('speaking');
   const [name, setName] = useState('');
-  const [channel, setChannel] = useState<ContactChannel>('telegram');
+  const [channel, setChannel] = useState<ContactChannel | ''>('');
   const [contact, setContact] = useState('');
-  const [comment, setComment] = useState('');
-  const [honeypot, setHoneypot] = useState(''); // Anti-spam trap
+  const [honeypot, setHoneypot] = useState('');
 
+  const [showFallbackForm, setShowFallbackForm] = useState(false);
+  const [copiedNotice, setCopiedNotice] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Sync initial props when opened
   useEffect(() => {
     if (isOpen) {
       if (initialForWhom) setForWhom(initialForWhom);
       if (initialFormat) setFormat(initialFormat);
       if (initialLevel) setLevel(initialLevel);
       setStep(1);
+      setChannel('');
+      setContact('');
+      setName('');
+      setShowFallbackForm(false);
+      setCopiedNotice(false);
       setIsSuccess(false);
       setErrorMsg('');
     }
@@ -65,56 +69,152 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleNextFromStep1 = () => {
-    setStep(2);
+  const getQuizMessageText = () => {
+    const forWhomLabel =
+      lang === 'ka'
+        ? forWhom === 'child' ? 'ბავშვისთვის' : 'ჩემთვის'
+        : lang === 'en'
+        ? forWhom === 'child' ? 'For my child' : 'For myself'
+        : forWhom === 'child' ? 'Для ребёнка' : 'Для себя';
+
+    const formatLabel =
+      lang === 'ka'
+        ? format === 'group' ? 'მინი-ჯგუფი' : format === 'individual' ? 'ინდივიდუალური' : 'მიჭირს არჩევა'
+        : lang === 'en'
+        ? format === 'group' ? 'Mini-group' : format === 'individual' ? '1-on-1' : 'Advise me'
+        : format === 'group' ? 'Мини-группа' : format === 'individual' ? 'Индивидуально' : 'Посоветуйте формат';
+
+    const levelLabel =
+      lang === 'ka'
+        ? level === 'zero'
+          ? 'ნულიდან'
+          : level === 'beginner'
+          ? 'საწყისი (A1-A2)'
+          : level === 'intermediate'
+          ? 'საშუალო (B1-B2)'
+          : 'განსაზღვრა მჭირდება'
+        : lang === 'en'
+        ? level === 'zero'
+          ? 'From scratch'
+          : level === 'beginner'
+          ? 'Elementary (A1-A2)'
+          : level === 'intermediate'
+          ? 'Intermediate (B1-B2)'
+          : 'Need assessment'
+        : level === 'zero'
+        ? 'С нуля'
+        : level === 'beginner'
+        ? 'Начальный (A1-A2)'
+        : level === 'intermediate'
+        ? 'Средний (B1-B2)'
+        : 'Нужно определить';
+
+    const goalMap: Record<Goal, { ru: string; en: string; ka: string }> = {
+      speaking: { ru: 'Разговорный английский', en: 'Speaking fluency', ka: 'სასაუბრო ინგლისური' },
+      work: { ru: 'Для работы и карьеры', en: 'Career & work', ka: 'სამსახურისთვის' },
+      travel: { ru: 'Путешествия и переезд', en: 'Travel & relocation', ka: 'მოგზაურობისთვის' },
+      child: { ru: 'Занятия для ребёнка', en: 'English for child', ka: 'ბავშვისთვის' },
+      study: { ru: 'Учёба и экзамены', en: 'Studies & exams', ka: 'სწავლისა და გამოცდებისთვის' },
+      other: { ru: 'Другая цель', en: 'Other goal', ka: 'სხვა მიზანი' },
+    };
+
+    const goalLabel = goalMap[goal][lang];
+
+    if (lang === 'ka') {
+      return `გამარჯობა! მინდა ინგლისურის გაკვეთილების შერჩევა Fluen-ში 😊\n• ვისთვის: ${forWhomLabel}\n• ფორმატი: ${formatLabel}\n• დონე: ${levelLabel}\n• მიზანი: ${goalLabel}`;
+    }
+    if (lang === 'en') {
+      return `Hi Fluen! I'd like to find an English course 😊\n• For: ${forWhomLabel}\n• Format: ${formatLabel}\n• Level: ${levelLabel}\n• Goal: ${goalLabel}`;
+    }
+    return `Здравствуйте! Хочу подобрать занятия в Fluen 😊\n• Для кого: ${forWhomLabel}\n• Формат: ${formatLabel}\n• Уровень: ${levelLabel}\n• Цель: ${goalLabel}`;
   };
 
-  const handleNextFromStep2 = () => {
-    setStep(3);
+  const getDirectTelegramLink = () => {
+    return `${config.telegramUrl}?text=${encodeURIComponent(getQuizMessageText())}`;
+  };
+
+  const getDirectMessengerLink = () => {
+    const base = config.messengerUrl || 'https://m.me/Fluen.Online.School';
+    return `${base}?text=${encodeURIComponent(getQuizMessageText())}`;
+  };
+
+  const handleCopyAndOpenInstagram = () => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(getQuizMessageText()).catch(() => {});
+      setCopiedNotice(true);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
-    // Anti-spam check
     if (honeypot) {
-      console.warn('Bot detected via honeypot');
       setIsSuccess(true);
       return;
     }
 
     if (!name.trim()) {
-      setErrorMsg('Пожалуйста, укажите ваше имя.');
+      setErrorMsg(
+        lang === 'ka'
+          ? 'გთხოვთ მიუთითოთ თქვენი სახელი.'
+          : lang === 'en'
+          ? 'Please enter your name.'
+          : 'Пожалуйста, укажите ваше имя.'
+      );
+      return;
+    }
+
+    if (!channel) {
+      setErrorMsg(
+        lang === 'ka'
+          ? 'გთხოვთ აირჩიოთ სოციალური ქსელი კავშირისთვის.'
+          : lang === 'en'
+          ? 'Please select a social network to chat.'
+          : 'Пожалуйста, выберите соцсеть для переписки.'
+      );
       return;
     }
 
     if (!contact.trim()) {
-      setErrorMsg('Пожалуйста, укажите контакт для связи (Telegram, WhatsApp или телефон).');
+      setErrorMsg(
+        lang === 'ka'
+          ? 'გთხოვთ მიუთითოთ საკონტაქტო იუზერნეიმი ან ლინკი.'
+          : lang === 'en'
+          ? 'Please enter your handle or profile link.'
+          : 'Пожалуйста, укажите ваш ник или ссылку на профиль.'
+      );
       return;
     }
 
     setIsSubmitting(true);
 
-    setIsSubmitting(true);
-
-    // ДАННЫЕ ТВОЕГО ТЕЛЕГРАМ БОТА
+    // ⚠️ ВСТАВЬ СЮДА СВОЙ ТОКЕН И CHAT ID
     const TELEGRAM_BOT_TOKEN = '9129798366:AAFxgQMBS5nc-RYlxjYaJ7b70AgWeD3_97A';
     const TELEGRAM_CHAT_ID = '8471051119';
 
-    // Формируем красивое сообщение для Telegram
+    const cleanHandle = contact.trim().replace(/^@/, '');
+    const quickLink =
+      channel === 'telegram'
+        ? `https://t.me/${contact.trim().startsWith('+') ? contact.trim() : cleanHandle}`
+        : channel === 'instagram'
+        ? `https://instagram.com/${cleanHandle}`
+        : contact.trim().startsWith('http')
+        ? contact.trim()
+        : `https://www.facebook.com/search/top/?q=${encodeURIComponent(contact.trim())}`;
+
     const messageText = `🔥 *Новая заявка на сайте Fluen!*
 
 👤 *Имя:* ${name.trim()}
-📱 *Контакт:* ${contact.trim()} (${channel.toUpperCase()})
+📱 *Соцсеть:* ${channel.toUpperCase()}
+✉️ *Контакт:* ${contact.trim()}
+🔗 *Открыть чат:* ${quickLink}
 👥 *Для кого:* ${forWhom === 'child' ? 'Для ребёнка' : 'Для себя'}
 📚 *Формат:* ${format === 'group' ? 'Мини-группа' : format === 'individual' ? 'Индивидуально' : 'Не определился'}
 📊 *Уровень:* ${level}
 🎯 *Цель:* ${goal}
-💬 *Комментарий:* ${comment.trim() || '—'}
 🌐 *Язык сайта:* ${lang.toUpperCase()}`;
 
-    // Отправляем в Telegram через API
     fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -124,22 +224,20 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
         parse_mode: 'Markdown',
       }),
     })
-      .then((res) => res.json())
-      .then((data) => {
-        setIsSubmitting(false);
-        setIsSuccess(true);
-        // Также сохраняем копию локально
+      .then(() => {
         saveNewLead({
           name: name.trim(),
           contact: contact.trim(),
-          channel,
+          channel: channel as ContactChannel,
           forWhom,
           format,
           level,
           goal,
-          comment: comment.trim(),
           sourceLanguage: lang,
         });
+        setIsSubmitting(false);
+        setIsSuccess(true);
+        if (onSuccessSubmitted) onSuccessSubmitted();
       })
       .catch((err) => {
         console.error('Telegram error:', err);
@@ -148,13 +246,12 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
       });
   };
 
-  // Generate Telegram direct link with pre-filled message text
-  const getDirectTelegramLink = () => {
-    const text = encodeURIComponent(
-      `Здравствуйте! Хочу записаться в Fluen.\nИмя: ${name || 'Гость'}\nФормат: ${format}\nДля кого: ${forWhom}\nУровень: ${level}`
-    );
-    return `${config.telegramUrl}?text=${text}`;
-  };
+  const step3Subtitle =
+    lang === 'ka'
+      ? 'ნაბიჯი 3: ჩატის არჩევა'
+      : lang === 'en'
+      ? 'Step 3: Choose Chat'
+      : 'Шаг 3: Выбор мессенджера';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
@@ -163,13 +260,12 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
         role="dialog"
         aria-modal="true"
       >
-        {/* Modal Top Bar */}
         <div className="px-6 py-5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h3 className="text-lg font-bold text-slate-900">{t.title}</h3>
             {!isSuccess && (
               <p className="text-xs text-slate-500 mt-0.5">
-                {step === 1 ? t.step1 : step === 2 ? t.step2 : t.step3}
+                {step === 1 ? t.step1 : step === 2 ? t.step2 : step3Subtitle}
               </p>
             )}
           </div>
@@ -182,7 +278,6 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
           </button>
         </div>
 
-        {/* Progress Bar */}
         {!isSuccess && (
           <div className="h-1 bg-slate-100 w-full flex">
             <div
@@ -192,7 +287,6 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
           </div>
         )}
 
-        {/* Modal Content */}
         <div className="p-6 sm:p-8">
           {isSuccess ? (
             <div className="text-center py-6 animate-in fade-in zoom-in-95 duration-200">
@@ -205,10 +299,14 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
               </p>
 
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 mb-8 max-w-md mx-auto text-left">
-                <p className="text-xs font-semibold text-slate-500 mb-2">
-                  {t.chatDirectly}
+                <p className="text-xs font-semibold text-slate-500 mb-3">
+                  {lang === 'ka'
+                    ? 'ან მოგვწერეთ პირდაპირ ჩატში:'
+                    : lang === 'en'
+                    ? 'Or message us directly right now:'
+                    : 'Или напишите нам прямо сейчас:'}
                 </p>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <a
                     href={getDirectTelegramLink()}
                     target="_blank"
@@ -216,17 +314,30 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
                     className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-sky-500 hover:bg-sky-600 rounded-xl transition-colors"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Открыть диалог в Telegram</span>
+                    <span>Telegram</span>
                   </a>
-                  <a
-                    href={config.whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>WhatsApp</span>
-                  </a>
+                  {config.messengerUrl && (
+                    <a
+                      href={getDirectMessengerLink()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Messenger</span>
+                    </a>
+                  )}
+                  {config.instagramUrl && (
+                    <a
+                      href={config.instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors"
+                    >
+                      <Instagram className="w-3.5 h-3.5 text-pink-600" />
+                      <span>Instagram</span>
+                    </a>
+                  )}
                 </div>
               </div>
 
@@ -239,7 +350,6 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
-              {/* Invisible Honeypot */}
               <input
                 type="text"
                 name="website_fluen_trap"
@@ -250,10 +360,9 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
                 autoComplete="off"
               />
 
-              {/* STEP 1: For Whom & Format */}
+              {/* STEP 1 */}
               {step === 1 && (
                 <div className="space-y-6 animate-in fade-in duration-200">
-                  {/* For Whom */}
                   <div>
                     <label className="block text-sm font-bold text-slate-900 mb-3">
                       {t.forWhomLabel}
@@ -291,7 +400,6 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Format */}
                   <div>
                     <label className="block text-sm font-bold text-slate-900 mb-3">
                       {t.formatLabel}
@@ -310,7 +418,12 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
                           <div>
                             <div className="font-bold text-slate-900">{t.formatGroup}</div>
                             <div className="text-xs text-slate-500 mt-0.5">
-                              {config.groupPriceGel} {config.currency} / месяц · 8 занятий в небольшой группе
+                              {config.groupPriceGel} {config.currency} /{' '}
+                              {lang === 'ka'
+                                ? 'თვეში · 8 გაკვეთილი'
+                                : lang === 'en'
+                                ? 'month · 8 lessons in mini-group'
+                                : 'месяц · 8 занятий в небольшой группе'}
                             </div>
                           </div>
                           {format === 'group' && <Check className="w-4 h-4 text-sky-600 shrink-0" />}
@@ -330,7 +443,11 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
                           <div>
                             <div className="font-bold text-slate-900">{t.formatIndividual}</div>
                             <div className="text-xs text-slate-500 mt-0.5">
-                              Персональные занятия 1-на-1 под твои цели
+                              {lang === 'ka'
+                                ? 'პერსონალური გაკვეთილები 1-on-1'
+                                : lang === 'en'
+                                ? 'Personal 1-on-1 lessons tailored to your goals'
+                                : 'Персональные занятия 1-на-1 под твои цели'}
                             </div>
                           </div>
                           {format === 'individual' && <Check className="w-4 h-4 text-sky-600 shrink-0" />}
@@ -357,7 +474,7 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
                   <div className="pt-2">
                     <button
                       type="button"
-                      onClick={handleNextFromStep1}
+                      onClick={() => setStep(2)}
                       className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-all cursor-pointer shadow-xs"
                     >
                       <span>{t.nextStep}</span>
@@ -367,10 +484,9 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
                 </div>
               )}
 
-              {/* STEP 2: Current Level & Primary Goal */}
+              {/* STEP 2 */}
               {step === 2 && (
                 <div className="space-y-6 animate-in fade-in duration-200">
-                  {/* English Level */}
                   <div>
                     <label className="block text-sm font-bold text-slate-900 mb-3">
                       {t.levelLabel}
@@ -401,7 +517,6 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Goal */}
                   <div>
                     <label className="block text-sm font-bold text-slate-900 mb-3">
                       {t.goalLabel}
@@ -444,7 +559,7 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={handleNextFromStep2}
+                      onClick={() => setStep(3)}
                       className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-6 font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-all cursor-pointer shadow-xs"
                     >
                       <span>{t.nextStep}</span>
@@ -454,131 +569,244 @@ export const LeadFormModal: React.FC<LeadFormModalProps> = ({
                 </div>
               )}
 
-              {/* STEP 3: Contact Info & Submission */}
+              {/* STEP 3 */}
               {step === 3 && (
                 <div className="space-y-5 animate-in fade-in duration-200">
-                  {errorMsg && (
-                    <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl">
-                      {errorMsg}
-                    </div>
-                  )}
-
-                  {/* Name */}
                   <div>
-                    <label className="block text-xs font-bold text-slate-900 mb-1.5">
-                      {t.nameLabel} <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder={t.namePlaceholder}
-                      className="w-full px-4 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition-all text-slate-900"
-                    />
+                    <h4 className="text-base font-bold text-slate-900 mb-1">
+                      {lang === 'ka'
+                        ? 'თქვენი განაცხადი მზადაა! სად მოგვწერთ?'
+                        : lang === 'en'
+                        ? 'Your message is ready! Pick a chat:'
+                        : 'Всё готово! Выберите удобный чат:'}
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      {lang === 'ka'
+                        ? 'ტექსტი ავტომატურად შეივსება — უბრალოდ დააჭირეთ გაგზავნას.'
+                        : lang === 'en'
+                        ? 'Your answers are pre-filled — just tap Send in the chat.'
+                        : 'Ответы уже подставлены в сообщение — просто нажмите «Отправить».'}
+                    </p>
                   </div>
 
-                  {/* Channel Preference */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-900 mb-1.5">
-                      {t.channelLabel}
-                    </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setChannel('telegram')}
-                        className={`p-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          channel === 'telegram'
-                            ? 'border-sky-500 bg-sky-50 text-sky-700'
-                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        }`}
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 whitespace-pre-line leading-relaxed">
+                    {getQuizMessageText()}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <a
+                      href={getDirectTelegramLink()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm transition-all shadow-xs"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Send className="w-4 h-4" />
+                        <span>
+                          {lang === 'ka'
+                            ? 'გაგზავნა Telegram-ში'
+                            : lang === 'en'
+                            ? 'Send via Telegram'
+                            : 'Отправить в Telegram'}
+                        </span>
+                      </span>
+                      <ArrowRight className="w-4 h-4 opacity-80" />
+                    </a>
+
+                    {config.messengerUrl && (
+                      <a
+                        href={getDirectMessengerLink()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-all shadow-xs"
                       >
-                        <Send className="w-3.5 h-3.5 text-sky-500" />
-                        <span>Telegram</span>
-                      </button>
+                        <span className="flex items-center gap-2.5">
+                          <MessageCircle className="w-4 h-4" />
+                          <span>
+                            {lang === 'ka'
+                              ? 'მოწერა Facebook Messenger-ში'
+                              : lang === 'en'
+                              ? 'Chat in Facebook Messenger'
+                              : 'Написать в Facebook Messenger'}
+                          </span>
+                        </span>
+                        <ArrowRight className="w-4 h-4 opacity-80" />
+                      </a>
+                    )}
 
-                      <button
-                        type="button"
-                        onClick={() => setChannel('whatsapp')}
-                        className={`p-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          channel === 'whatsapp'
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        }`}
+                    {config.instagramUrl && (
+                      <a
+                        href={config.instagramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={handleCopyAndOpenInstagram}
+                        className="w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:opacity-95 text-white font-semibold text-sm transition-all shadow-xs"
                       >
-                        <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
-                        <span>WhatsApp</span>
-                      </button>
+                        <span className="flex items-center gap-2.5">
+                          <Instagram className="w-4 h-4" />
+                          <span>
+                            {lang === 'ka'
+                              ? 'მოწერა Instagram Direct-ში'
+                              : lang === 'en'
+                              ? 'Message on Instagram Direct'
+                              : 'Написать в Instagram Direct'}
+                          </span>
+                        </span>
+                        <Copy className="w-4 h-4 opacity-80" />
+                      </a>
+                    )}
 
-                      <button
-                        type="button"
-                        onClick={() => setChannel('phone')}
-                        className={`p-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          channel === 'phone'
-                            ? 'border-slate-800 bg-slate-100 text-slate-900'
-                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        <Phone className="w-3.5 h-3.5 text-slate-600" />
-                        <span>Телефон</span>
-                      </button>
-                    </div>
+                    {copiedNotice && (
+                      <p className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                        {lang === 'ka'
+                          ? 'ტექსტი დაკოპირდა! უბრალოდ ჩასვით (Paste) Instagram-ის ჩატში.'
+                          : lang === 'en'
+                          ? 'Text copied! Just paste it into Instagram Direct.'
+                          : 'Текст скопирован! Просто нажмите «Вставить» в чате Instagram.'}
+                      </p>
+                    )}
                   </div>
 
-                  {/* Contact handle / number */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-900 mb-1.5">
-                      {t.contactLabel} <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={contact}
-                      onChange={(e) => setContact(e.target.value)}
-                      placeholder={
-                        channel === 'telegram'
-                          ? t.contactPlaceholderTelegram
-                          : channel === 'whatsapp'
-                          ? t.contactPlaceholderWhatsApp
-                          : t.contactPlaceholderPhone
-                      }
-                      className="w-full px-4 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition-all text-slate-900"
-                    />
+                  <div className="pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setShowFallbackForm(!showFallbackForm)}
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-800 underline underline-offset-4 cursor-pointer"
+                    >
+                      {lang === 'ka'
+                        ? 'გირჩევნიათ ჩვენ მოგწეროთ? დატოვეთ კონტაქტი'
+                        : lang === 'en'
+                        ? 'Prefer us to message you first? Leave your contact'
+                        : 'Не хотите писать первыми? Оставьте свой контакт'}
+                    </button>
+
+                    {showFallbackForm && (
+                      <div className="mt-4 space-y-4 pt-3 border-t border-slate-100 animate-in fade-in duration-150">
+                        {errorMsg && (
+                          <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl">
+                            {errorMsg}
+                          </div>
+                        )}
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-900 mb-1.5">
+                            {t.nameLabel} <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder={t.namePlaceholder}
+                            className="w-full px-4 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-900 mb-1.5">
+                            {t.channelLabel} <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="grid grid-cols-3 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setChannel('telegram')}
+                              className={`p-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                channel === 'telegram'
+                                  ? 'border-sky-500 bg-sky-50 text-sky-700'
+                                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                              }`}
+                            >
+                              <Send className="w-3.5 h-3.5 text-sky-500" />
+                              <span>Telegram</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setChannel('messenger')}
+                              className={`p-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                channel === 'messenger'
+                                  ? 'border-blue-500 bg-blue-50 text-blue-700'
+                                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                              }`}
+                            >
+                              <MessageCircle className="w-3.5 h-3.5 text-blue-500" />
+                              <span>Facebook</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setChannel('instagram')}
+                              className={`p-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                channel === 'instagram'
+                                  ? 'border-pink-500 bg-pink-50 text-pink-700'
+                                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                              }`}
+                            >
+                              <Instagram className="w-3.5 h-3.5 text-pink-500" />
+                              <span>Instagram</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {channel && (
+                          <div>
+                            <label className="block text-xs font-bold text-slate-900 mb-1.5">
+                              {channel === 'telegram'
+                                ? lang === 'ka'
+                                  ? 'თქვენი Telegram @username ან ნომერი (სადაც გაქვთ Telegram)'
+                                  : lang === 'en'
+                                  ? 'Your Telegram @username or Telegram number'
+                                  : 'Ваш @username или номер с активным Telegram'
+                                : channel === 'instagram'
+                                ? lang === 'ka'
+                                  ? 'თქვენი Instagram @username'
+                                  : lang === 'en'
+                                  ? 'Your Instagram @username'
+                                  : 'Ваш ник в Instagram (@username)'
+                                : lang === 'ka'
+                                ? 'Facebook პროფილის ლინკი ან სახელი'
+                                : lang === 'en'
+                                ? 'Facebook profile link or full name'
+                                : 'Ссылка на профиль Facebook или имя и фамилия'}{' '}
+                              <span className="text-rose-500">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={contact}
+                              onChange={(e) => setContact(e.target.value)}
+                              placeholder={
+                                channel === 'telegram'
+                                  ? '@username'
+                                  : channel === 'instagram'
+                                  ? '@fluen.student'
+                                  : 'https://facebook.com/...'
+                              }
+                              className="w-full px-4 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-slate-900"
+                            />
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={isSubmitting}
+                          className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-70 rounded-xl transition-all cursor-pointer shadow-xs"
+                        >
+                          <span>{isSubmitting ? t.submitting : t.submitButton}</span>
+                          <Check className="w-4 h-4 text-sky-400" />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Comment */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-900 mb-1.5">
-                      {t.commentLabel}
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={comment}
-                      onChange={(e) => setComment(e.target.value)}
-                      placeholder={t.commentPlaceholder}
-                      className="w-full px-4 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition-all text-slate-900 resize-none"
-                    />
-                  </div>
-
-                  <p className="text-[11px] text-slate-400 leading-normal">
-                    {t.consentText}
-                  </p>
-
-                  <div className="flex items-center gap-3 pt-2">
+                  <div className="pt-1">
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="px-4 py-3 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
                     >
-                      <ArrowLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-6 font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-70 rounded-xl transition-all cursor-pointer shadow-xs active:scale-[0.98]"
-                    >
-                      <span>{isSubmitting ? t.submitting : t.submitButton}</span>
-                      <Check className="w-4 h-4 text-sky-400" />
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>{t.prevStep}</span>
                     </button>
                   </div>
                 </div>
