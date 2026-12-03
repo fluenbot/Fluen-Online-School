@@ -34,7 +34,7 @@ export type ForWhom = 'myself' | 'child';
 export type Format = 'individual' | 'group' | 'undecided';
 export type EnglishLevel = 'zero' | 'beginner' | 'intermediate' | 'advanced' | 'unknown';
 export type Goal = 'speaking' | 'work' | 'travel' | 'child' | 'study' | 'other';
-export type ContactChannel = 'telegram' | 'whatsapp' | 'phone';
+export type ContactChannel = 'telegram' | 'messenger' | 'instagram' | 'whatsapp' | 'phone';
 
 export interface LeadSubmission {
   id: string;
