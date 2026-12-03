@@ -159,6 +159,7 @@ export default function App() {
       {/* Quick messenger floating trigger */}
       <QuickMessengerFloat
         config={config}
+        lang={lang}
         onOpenForm={() => handleOpenForm()}
       />
 
