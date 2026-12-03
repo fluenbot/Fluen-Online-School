@@ -31,7 +31,7 @@ export const DEFAULT_SCHOOL_CONFIG: SchoolConfig = {
   currency: 'GEL',
 };
 
-const STORAGE_KEY = 'fluen_school_config_v2';
+const STORAGE_KEY = 'fluen_school_config_v3';
 
 export function getStoredConfig(): SchoolConfig {
   try {
