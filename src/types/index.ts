@@ -13,6 +13,9 @@ export interface SchoolConfig {
   telegramUrl: string;
   whatsappNumber: string;
   whatsappUrl: string;
+  messengerUrl?: string;
+  instagramUsername?: string;
+  instagramUrl?: string;
   email: string;
   teacher: {
     name: string;
